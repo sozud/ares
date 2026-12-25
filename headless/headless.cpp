@@ -110,7 +110,7 @@ static auto usage() -> int {
   fprintf(stderr,
     "ares-headless ROM [--frames N] [--until ADDRESS=VALUE] [--fast] [--timed] [--set NAME=NUMBER] [--profile]\n"
     "  [--press BUTTON@FROM-TO] [--shot FILE.ppm@FRAME] [--fb FILE.raw] [--mem ADDRESS,BYTES,FILE] [--counters FILE.json]\n"
-    "  [--from ADDRESS=VALUE]   counting starts there\n"
+    "  [--from ADDRESS=VALUE | --from-frame N]   counting starts there\n"
     "--timed: our clock counts (interpreter); --fast: ares's recompiler; neither: ares's interpreter with ares's own clock counts\n"
     "--fb: every picture shown, 320x224 words of 15 bits, one after another\n");
   return 2;
@@ -123,7 +123,7 @@ static auto run(int argc, char** argv) -> int {
   std::vector<Shot> shots;
   struct Memory { u32 at, size; std::string file; };
   std::vector<Memory> memories;
-  u32 frames = 600, untilAt = 0, untilIs = 0, fromAt = 0, fromIs = 0;
+  u32 frames = 600, untilAt = 0, untilIs = 0, fromAt = 0, fromIs = 0, fromFrame = 0;
   bool timed = false, fast = false, profile = false;
   const char *fb = nullptr, *json = nullptr;
   std::vector<std::pair<string, string>> sets;
@@ -135,6 +135,7 @@ static auto run(int argc, char** argv) -> int {
     else if(!more) return usage();
     else if(a == "--frames") frames = strtoul(argv[++i], 0, 0);
     else if(a == "--until" || a == "--from") { char* e; (a == "--until" ? untilAt : fromAt) = strtoul(argv[++i], &e, 0); if(*e != '=') return usage(); (a == "--until" ? untilIs : fromIs) = strtoul(e + 1, 0, 0); }
+    else if(a == "--from-frame") fromFrame = strtoul(argv[++i], 0, 0);
     else if(a == "--set") { std::string v = argv[++i]; auto e = v.find('='); if(e == std::string::npos) return usage(); sets.push_back({v.substr(0, e).c_str(), v.substr(e + 1).c_str()}); }
     else if(a == "--press") { std::string v = argv[++i]; auto e = v.find('@'); u32 x, y; if(e == std::string::npos || sscanf(v.c_str() + e + 1, "%u-%u", &x, &y) != 2) return usage(); headless.presses.push_back({v.substr(0, e).c_str(), x, y}); }
     else if(a == "--shot") { std::string v = argv[++i]; auto e = v.rfind('@'); if(e == std::string::npos) return usage(); shots.push_back({v.substr(0, e), (u32)strtoul(v.c_str() + e + 1, 0, 0)}); }
@@ -162,12 +163,12 @@ static auto run(int argc, char** argv) -> int {
 
   FILE* fbFile = fb ? fopen(fb, "wb") : nullptr;
   auto began = std::chrono::steady_clock::now();
-  bool shown = m32x.vdp.framebufferActive, counting = !fromAt, done = false;
+  bool shown = m32x.vdp.framebufferActive, counting = !fromAt && !fromFrame, done = false;
   auto value = [](u32 at) { return (u32)readMemory(at) << 16 | readMemory(at + 2); };
   u32 pictures = 0, countFrom = 0;
   for(headless.frame = 0; headless.frame < frames && !done; headless.frame++) {
     headless.root->run();
-    if(!counting && value(fromAt) == fromIs) { counting = true; m32x.timing.resetCounters(); m32x.shm.timed.instructions = m32x.shs.timed.instructions = 0; countFrom = headless.frame; }
+    if(!counting && (fromAt ? value(fromAt) == fromIs : headless.frame >= fromFrame)) { counting = true; m32x.timing.resetCounters(); m32x.shm.timed.instructions = m32x.shs.timed.instructions = 0; countFrom = headless.frame; }
     if(m32x.vdp.framebufferActive != shown) { shown = m32x.vdp.framebufferActive; pictures++; if(fbFile) frameBuffer(fbFile); }
     for(auto& s : shots) if(s.frame == headless.frame) { std::this_thread::sleep_for(std::chrono::milliseconds(50)); shot(s.file.c_str()); }
     if(untilAt && value(untilAt) == untilIs) done = true;
