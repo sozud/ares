@@ -301,6 +301,7 @@
       n1 icf;       //input capture flag
     } ftcsr;
     n16 frc;        //free-running counter
+    n8 temp;        //low byte, held while the high byte is read or written
     n16 ocra;       //output compare register A
     n16 ocrb;       //output compare register B
     struct TCR {    //timer control register

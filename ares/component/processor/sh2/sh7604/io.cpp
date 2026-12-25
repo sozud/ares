@@ -69,8 +69,8 @@ auto SH2::internalReadByte(u32 address, n8 data) -> n8 {
     return data;
 
   //FRC: free-running counter
-  case 0xffff'fe12: return frt.frc.byte(1);
-  case 0xffff'fe13: return frt.frc.byte(0);
+  case 0xffff'fe12: frt.temp = frt.frc.byte(0); return frt.frc.byte(1);  //both bytes at one moment (SH7604 11.3)
+  case 0xffff'fe13: return frt.temp;
 
   //OCRA/OCRB: output compare registers A and B
   case 0xffff'fe14: return frt.tocr.ocrs == 0 ? frt.ocra.byte(1) : frt.ocrb.byte(1);
@@ -602,8 +602,8 @@ auto SH2::internalWriteByte(u32 address, n8 data) -> void {
     return;
 
   //FRC: free-running counter
-  case 0xffff'fe12: frt.frc.byte(1) = data; return;
-  case 0xffff'fe13: frt.frc.byte(0) = data; return;
+  case 0xffff'fe12: frt.temp = data; return;
+  case 0xffff'fe13: frt.frc = frt.temp << 8 | data; return;
 
   //OCRA/OCRB: output compare registers A and B
   case 0xffff'fe14:
