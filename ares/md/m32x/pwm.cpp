@@ -22,7 +22,8 @@ auto M32X::PWM::main() -> void {
 
     // skip action if cycle == 1 (illegal setting: "PWM will no longer operate")
     if (cycle != 1 && (lmode.bit(0) ^ lmode.bit(1) || rmode.bit(0) ^ rmode.bit(1))) {
-      lsample = lfifo.read();
+      int level = lfifo.fifo.size();
+      lsample = lfifo.read(); pwmsample(lsample, level);
       rsample = rfifo.read();
 
       if (periods++ == n4(timer - 1)) {

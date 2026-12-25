@@ -5,6 +5,14 @@
 #include <chrono>
 
 using namespace ares::MegaDrive;
+unsigned long long soundclock; static FILE* slog_ = getenv("SOUNDLOG") ? fopen(getenv("SOUNDLOG"), "w") : nullptr;
+void soundlog(int chip, int a, int d) { if(slog_) fprintf(slog_, "%llu %d %d %d\n", soundclock, chip, a, d); }
+static FILE* pcm(const char* n) { auto e = getenv("SOUNDPCM"); return e ? fopen((std::string(e) + n).c_str(), "wb") : nullptr; }
+static FILE *pwmpcm = pcm(".pwm"), *pwmraw = pcm(".raw"), *commlog = pcm(".comm"); static unsigned pwmcount, pwmovers;
+void pwmsample(int v, int level) { pwmcount++; if(pwmraw) { u16 x = (v & 0xfff) | level << 12 | (pwmovers ? 0x8000 : 0); pwmovers = 0; fwrite(&x, 2, 1, pwmraw); } }
+void pwmover() { pwmovers++; }
+void commwrite(int reg, int value) { if(commlog) fprintf(commlog, "%u %d %d %llu\n", pwmcount, reg, value, soundclock); }
+static FILE *fmpcm = pcm(".fm"), *psgpcm = pcm(".psg");
 using Cost = ares::SH2::Cost;
 static const char* costNames[] = {
   "execute", "pipeline", "fill-code-sdram", "fill-code-rom", "fill-data-sdram", "fill-data-rom", "fetch-sdram", "fetch-rom",
@@ -32,7 +40,7 @@ struct Headless : ares::Platform {
     if(node->name() == "Mega Drive Cartridge") return game->pak;
     return {};
   }
-  auto audio(ares::Node::Audio::Stream stream) -> void override { f64 s[8]; while(stream->pending()) stream->read(s); }
+  auto audio(ares::Node::Audio::Stream stream) -> void override { f64 s[8]; while(stream->pending()) { u32 n = stream->read(s); FILE* f = stream->name() == "YM2612" ? fmpcm : stream->name() == "PSG" ? psgpcm : stream->name() == "PWM" ? pwmpcm : nullptr; if(f) for(u32 i = 0; i < n; i++) { float v = s[i]; fwrite(&v, 4, 1, f); } } }
   auto video(ares::Node::Video::Screen, const u32* data, u32 pitch, u32 w, u32 h) -> void override {
     std::lock_guard<std::mutex> guard(lock);
     width = w; height = h; picture.resize(w * h);
@@ -179,7 +187,7 @@ static auto run(int argc, char** argv) -> int {
   if(json) counters(json, headless.frame - countFrom);
   printf("%u frames, %u pictures, %.1f s (%.2f of real speed)%s\n", headless.frame, pictures, seconds, headless.frame / 59.92 / seconds, untilAt ? (done ? ", reached the end" : ", NOT reached the end") : "");
   headless.root->unload();
-  fflush(stdout);
+  fflush(stdout); if(slog_) fclose(slog_); if(fmpcm) fclose(fmpcm); if(pwmpcm) fclose(pwmpcm); if(pwmraw) fclose(pwmraw); if(commlog) fclose(commlog); if(psgpcm) fclose(psgpcm);
   _Exit(untilAt && !done ? 3 : 0);
 }
 

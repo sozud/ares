@@ -3,6 +3,9 @@
 namespace ares::MegaDrive {
 
 M32X m32x;
+}
+void pwmsample(int value, int level); void pwmover(); void commwrite(int reg, int value);
+namespace ares::MegaDrive {
 #include "timing.cpp"
 #include "sh7604.cpp"
 #include "bus-internal.cpp"

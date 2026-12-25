@@ -288,6 +288,7 @@ auto M32X::writeInternalIO(n1 upper, n1 lower, n29 address, n16 data) -> void {
     if(upper) pwm.mfifoLatch.bit(8,11) = data.bit(8,11);
     if(lower) {
       pwm.mfifoLatch.byte(0) = data.byte(0);
+      if(pwm.lfifo.full()) pwmover();
       pwm.lfifo.write(pwm.mfifoLatch);
       pwm.rfifo.write(pwm.mfifoLatch);
     }
