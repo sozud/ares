@@ -46,6 +46,16 @@ struct M32X {
     auto syncOtherSh2(bool force = false) -> void;
     auto syncM68k(bool force = false) -> void;
 
+    //timing.cpp
+    auto id() const -> u32;
+    auto stall(u32 clocks, u32 cost) -> void override;
+    auto timedRead(u32 address, u32 words) -> void override;
+    auto timedWrite(u32 address, u32 words) -> void override;
+    auto timedRegister(u32 address, bool write) -> void override;
+    auto busSettle() -> void;
+    auto busWait(u64 start, u64 free, s32 owner, bool dma) -> void;
+    auto dmaRun() -> void;
+
     auto busReadByte(u32 address) -> u32 override;
     auto busReadWord(u32 address) -> u32 override;
     auto busReadLong(u32 address) -> u32 override;
@@ -130,6 +140,8 @@ struct M32X {
       n1 dotshift;
     } latch;
   };
+
+#include "timing.hpp"
 
   struct PWM : Thread {
     Node::Audio::Stream stream;

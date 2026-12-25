@@ -16,6 +16,41 @@ struct SH2 {
   virtual auto busWriteWord(u32 address, u32 data) -> void = 0;
   virtual auto busWriteLong(u32 address, u32 data) -> void = 0;
 
+  //timing.cpp
+  //the system decides what an access outside the cache costs and says so with stall(); off unless timed.on is set
+  struct Cost { enum : u32 {
+    Execute, Pipeline,
+    FillCodeSdram, FillCodeRom, FillDataSdram, FillDataRom, FetchSdram, FetchRom, ReadSdram, ReadRom, ReadFb,
+    WriteSdram, WriteFb, Io, OnChip, Divide, OtherCpu, OwnDma, Rom68k, Arbitrate, Sleep, Size
+  };};
+  virtual auto stall(u32 clocks, u32 cost) -> void { step(clocks); }
+  virtual auto timedRead(u32 address, u32 words) -> void {}
+  virtual auto timedWrite(u32 address, u32 words) -> void {}
+  virtual auto timedRegister(u32 address, bool write) -> void {}
+  auto instructionTimed() -> void;
+
+  enum : u32 { MulNone, MulAccess, MulWord, MulLong, MacWord, MacLong };
+  enum : u32 { BranchNone, BranchTrue, BranchFalse, SlotTrue, SlotFalse };
+  struct Timed {
+    struct Info {
+      u32 src, load;  //registers read and loaded from memory, bit 16: PR
+      u8 cycles, ma, mul, branch, jump, sleep;
+    };
+    static Info info[65536];
+    static auto build() -> void;
+
+    bool on = false;
+    bool fetching = false;
+    bool contend = false;
+    u32 quiet = 0;          //above 0: accesses have been paid for already
+    u32 pc = 0;
+    u32 fetched = ~0;       //longword held from the last fetch outside the cache
+    u32 loaded = 0;
+    u64 now = 0;            //clocks since power on
+    u64 multiplier = 0;     //when its result is ready
+    u64 instructions = 0;
+  } timed;
+
   auto inDelaySlot() const -> bool {
     return regs.PPM != Branch::Step;
   }

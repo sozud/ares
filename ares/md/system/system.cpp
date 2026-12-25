@@ -40,6 +40,10 @@ auto option(string name, string value) -> bool {
       m32x.shs.recompiler.enabled = value.boolean();
     }
   }
+  if(name.beginsWith("32X/")) {
+    if(!m32x.timing.option(string{name}.trimLeft("32X/", 1L), value)) return false;
+    if(m32x.timing.enabled) m32x.shm.recompiler.enabled = m32x.shs.recompiler.enabled = false;
+  }
   if(name == "TMSS") {
     system.tmss = value.boolean();
   }

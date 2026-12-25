@@ -20,6 +20,7 @@ template<u32 Origin> auto SH2::readByte(u32 address) -> u32 {
   }
 
   case Area::IO: {
+    if(timed.on) timedRegister(address, false);
     if constexpr(Accuracy::AddressErrors) {
       if(unlikely(address >= 0xffff'ff00 && address <= 0xffff'ffff)) {
         return exceptions |= AddressErrorCPU, 0;
@@ -59,6 +60,7 @@ template<u32 Origin> auto SH2::readWord(u32 address) -> u32 {
   }
 
   case Area::IO: {
+    if(timed.on) timedRegister(address, false);
     u16 data = 0;
     data |= internalReadByte(address & ~1 | 0) << 8;
     data |= internalReadByte(address & ~1 | 1) << 0;
@@ -103,6 +105,7 @@ template<u32 Origin> auto SH2::readLong(u32 address) -> u32 {
   }
 
   case Area::IO: {
+    if(timed.on) timedRegister(address, false);
     if constexpr(Accuracy::AddressErrors) {
       if(unlikely(address >= 0xffff'fe00 && address <= 0xffff'feff)) {
         return exceptions |= AddressErrorCPU, 0;
@@ -156,6 +159,7 @@ template<u32 Origin> auto SH2::writeByte(u32 address, u32 data) -> void {
   }
 
   case Area::IO: {
+    if(timed.on) timedRegister(address, true);
     if constexpr(Accuracy::AddressErrors) {
       if(unlikely(address >= 0xffff'ff00 && address <= 0xffff'ffff)) {
         return (void)(exceptions |= AddressErrorCPU);
@@ -205,6 +209,7 @@ template<u32 Origin> auto SH2::writeWord(u32 address, u32 data) -> void {
   }
 
   case Area::IO: {
+    if(timed.on) timedRegister(address, true);
     internalWriteByte(address & ~1 | 0, data >> 8);
     internalWriteByte(address & ~1 | 1, data >> 0);
     return;
@@ -258,6 +263,7 @@ template<u32 Origin> auto SH2::writeLong(u32 address, u32 data) -> void {
   }
 
   case Area::IO: {
+    if(timed.on) timedRegister(address, true);
     if constexpr(Accuracy::AddressErrors) {
       if(unlikely(address >= 0xffff'fe00 && address <= 0xffff'feff)) {
         return (void)(exceptions |= AddressErrorCPU);

@@ -3,6 +3,7 @@
 namespace ares::MegaDrive {
 
 M32X m32x;
+#include "timing.cpp"
 #include "sh7604.cpp"
 #include "bus-internal.cpp"
 #include "bus-external.cpp"
@@ -47,6 +48,9 @@ auto M32X::power(bool reset) -> void {
     if(!reset) ares::Memory::FixedAllocator::get().release();
   }
   sdram.fill(0);
+  shm.timed.now = shs.timed.now = 0;
+  shm.timed.on = shs.timed.on = timing.enabled;
+  timing.power();
   shm.power(reset);
   shs.power(reset);
   vdp.power(reset);

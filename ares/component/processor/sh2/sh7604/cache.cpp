@@ -26,11 +26,12 @@ auto SH2::Cache::read(u32 address) -> u32 {
   auto index = way << 6 | entry;
   lrus[entry] = lruUpdate[way][lru];
   tags[index] = tag;  //marks line as valid
+  if(self->timed.on) { self->timedRead(address & 0x1fff'fff0, 8); self->timed.quiet++; }
   lines[index].longs[0] = bswap32(self->busReadLong(address & 0x1fff'fff0 | 0x0));
   lines[index].longs[1] = bswap32(self->busReadLong(address & 0x1fff'fff0 | 0x4));
   lines[index].longs[2] = bswap32(self->busReadLong(address & 0x1fff'fff0 | 0x8));
   lines[index].longs[3] = bswap32(self->busReadLong(address & 0x1fff'fff0 | 0xc));
-  self->step(12);
+  if(self->timed.on) self->timed.quiet--; else self->step(12);
   return read(lines[index]);
 }
 

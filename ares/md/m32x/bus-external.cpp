@@ -15,6 +15,7 @@ auto M32X::readExternal(n1 upper, n1 lower, n24 address, n16 data) -> n16 {
 
   if(address >= 0x880000 && address <= 0x8fffff) {
     if(!dreq.vram) {
+      timing.rom68kRead();
       address &= 0x7ffff;
       return cartridge.child->read(upper, lower, address, data);
     }
@@ -22,6 +23,7 @@ auto M32X::readExternal(n1 upper, n1 lower, n24 address, n16 data) -> n16 {
 
   if(address >= 0x900000 && address <= 0x9fffff) {
     if(!dreq.vram) {
+      timing.rom68kRead();
       address = io.romBank * 0x100000 | address & 0x0fffff;
       return cartridge.child->read(upper, lower, address, data);
     }

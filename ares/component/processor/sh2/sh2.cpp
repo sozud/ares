@@ -25,6 +25,7 @@ namespace ares {
 #include "sh7604/sh7604.cpp"
 #include "exceptions.cpp"
 #include "instruction.cpp"
+#include "timing.cpp"
 #include "instructions.cpp"
 #include "serialization.cpp"
 #include "disassembler.cpp"
@@ -49,6 +50,8 @@ auto SH2::power(bool reset) -> void {
   ID = 0;
   exceptions = !reset ? ResetCold : ResetWarm;
   cyclesUntilRecompilerExit = 0;
+  { bool on = timed.on; u64 now = timed.now; timed = {}; timed.on = on; timed.now = now; }
+  Timed::build();
 
   cache = {*this};
   intc = {*this};

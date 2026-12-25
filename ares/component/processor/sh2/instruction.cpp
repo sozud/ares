@@ -14,6 +14,7 @@ auto SH2::delaySlot(u32 pc) -> void {
 }
 
 auto SH2::instruction() -> void {
+  if(timed.on) return instructionTimed();
   if(Accuracy::Interpreter || !recompiler.enabled) {
     step(1);
     exceptionHandler();

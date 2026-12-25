@@ -39,6 +39,12 @@ auto M32X::SH7604::main() -> void {
   }
 
   SH2::instruction();
+  if(timed.on) {
+    dmaRun();
+    if(!dmac.chcr[1].de) dmac.dreq[1] = 0;
+    SH2::intc.run();
+    return;
+  }
   SH2::intc.run();
   SH2::dmac.run();
   if(m32x.shm.active()) m32x.shm.dmac.dreq[1] = 0;
@@ -50,6 +56,7 @@ auto M32X::SH7604::instructionPrologue(u16 instruction) -> void {
 }
 
 auto M32X::SH7604::internalStep(u32 clocks) -> void {
+  if(timed.on) return;  //see timing.cpp
   if(SH2::Accuracy::Recompiler && m32x.shm.recompiler.enabled) {
     regs.CCR += clocks;
     return;
@@ -59,6 +66,7 @@ auto M32X::SH7604::internalStep(u32 clocks) -> void {
 }
 
 auto M32X::SH7604::step(u32 clocks) -> void {
+  timed.now += clocks;
   SH2::frt.run(clocks);
   SH2::wdt.run(clocks);
   Thread::step(clocks);
@@ -66,10 +74,11 @@ auto M32X::SH7604::step(u32 clocks) -> void {
   cyclesUntilSh2Sync -= clocks;
   cyclesUntilM68kSync -= clocks;
 
+  if(!timed.on || this == &m32x.shm)
   m32x.vdp.framebufferWait -= min(clocks, m32x.vdp.framebufferWait);
 
   if(cyclesUntilSh2Sync <= 0) {
-    cyclesUntilSh2Sync = minCyclesBetweenSh2Syncs;
+    cyclesUntilSh2Sync = timed.on ? 100 : minCyclesBetweenSh2Syncs;
     if (m32x.shm.active()) Thread::synchronize(m32x.shs);
     if (m32x.shs.active()) Thread::synchronize(m32x.shm);
   }
@@ -134,6 +143,7 @@ auto M32X::SH7604::syncM68k(bool force) -> void {
 }
 
 auto M32X::SH7604::busReadByte(u32 address) -> u32 {
+  if(timed.on) timedRead(address, 1);
   if(address & 1) {
     return m32x.readInternal(0, 1, address & ~1).byte(0);
   } else {
@@ -142,15 +152,18 @@ auto M32X::SH7604::busReadByte(u32 address) -> u32 {
 }
 
 auto M32X::SH7604::busReadWord(u32 address) -> u32 {
+  if(timed.on) timedRead(address, 1);
   return m32x.readInternal(1, 1, address & ~1);
 }
 
 auto M32X::SH7604::busReadLong(u32 address) -> u32 {
+  if(timed.on) timedRead(address, 2);
   u32    data = m32x.readInternal(1, 1, address & ~3 | 0) << 16;
   return data | m32x.readInternal(1, 1, address & ~3 | 2) <<  0;
 }
 
 auto M32X::SH7604::busWriteByte(u32 address, u32 data) -> void {
+  if(timed.on) timedWrite(address, 1);
   debugger.tracer.instruction->invalidate(address & ~1);
   if(address & 1) {
     m32x.writeInternal(0, 1, address & ~1, data << 8 | (u8)data << 0);
@@ -160,11 +173,13 @@ auto M32X::SH7604::busWriteByte(u32 address, u32 data) -> void {
 }
 
 auto M32X::SH7604::busWriteWord(u32 address, u32 data) -> void {
+  if(timed.on) timedWrite(address, 1);
   debugger.tracer.instruction->invalidate(address & ~1);
   m32x.writeInternal(1, 1, address & ~1, data);
 }
 
 auto M32X::SH7604::busWriteLong(u32 address, u32 data) -> void {
+  if(timed.on) timedWrite(address, 2);
   debugger.tracer.instruction->invalidate(address & ~3 | 0);
   debugger.tracer.instruction->invalidate(address & ~3 | 2);
   m32x.writeInternal(1, 1, address & ~3 | 0, data >> 16);

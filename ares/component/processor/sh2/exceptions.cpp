@@ -33,6 +33,7 @@ auto SH2::push(u32 data) -> void {
 }
 
 auto SH2::interrupt(u8 level, u8 vector) -> void {
+  if(timed.on) { stall(9, Cost::Execute); timed.loaded = 0; timed.contend = false; timed.fetched = ~0; }  //SH7600 Programming Manual 8.7.7
   push(SR);
   push(PC - 4);
   jump(readLong(VBR + vector * 4) + 4);
