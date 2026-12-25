@@ -57,8 +57,7 @@ auto M32X::readInternalIO(n1 upper, n1 lower, n29 address, n16 data) -> n16 {
 
   //68K to SH2 DREQ length
   if(address == 0x4010) {
-    data.byte(1) = dreq.length.byte(1);
-    data.byte(0) = dreq.length.byte(0);
+    data = dreq.length + 3 & ~3;  //counts blocks of four words: bits 0 and 1 are always 0 (32X Hardware Manual p. 22, 31)
   }
 
   //FIFO
