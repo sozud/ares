@@ -52,6 +52,7 @@ struct M32X {
     auto timedRead(u32 address, u32 words) -> void override;
     auto timedWrite(u32 address, u32 words) -> void override;
     auto timedRegister(u32 address, bool write) -> void override;
+    auto release() -> void override;
     auto busSettle() -> void;
     auto busWait(u64 start, u64 free, s32 owner, bool dma) -> void;
     auto dmaRun() -> void;

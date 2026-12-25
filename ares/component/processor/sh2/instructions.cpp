@@ -815,9 +815,11 @@ auto SH2::TAS(u32 n) -> void {
     ) return (void)(exceptions |= AddressErrorCPU);
   }
 
+  timed.holding = timed.on;  //the bus isn't released between the two (32X Technical Bulletin 23)
   u8 b = readByte<Bus::Internal>(R[n]);
   SR.T = b == 0;
   writeByte(R[n], b | 0x80);
+  if(timed.holding) { timed.holding = false; release(); }
 }
 
 //TRAPA #imm

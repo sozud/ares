@@ -138,7 +138,7 @@ auto M32X::SH7604::busSettle() -> void {
   auto& other = id() ? m32x.shm : m32x.shs;
   Thread::synchronize(other);
   dmaRun();
-  while(t.locked) {
+  while(t.locked && !(timed.holding && !t.ownerDma && t.owner == (s32)id())) {
     u32 clocks = t.free > timed.now ? t.free - timed.now : 1;
     stall(clocks, t.owner == (s32)id() ? Cost::OwnDma : Cost::OtherCpu);
     Thread::synchronize(other);
@@ -197,6 +197,7 @@ auto M32X::SH7604::timedRead(u32 address, u32 words) -> void {
   }
   u64 end = start + t.length(id(), start, address, words, false);
   t.finish(id(), end, address, false);
+  if(timed.holding) t.locked = true;
   busWait(start, free, owner, dma);
   stall(end - timed.now, cost);
 }
@@ -223,6 +224,8 @@ auto M32X::SH7604::timedWrite(u32 address, u32 words) -> void {
   q.posted = end;
   q.postedCost = cost;
 }
+
+auto M32X::SH7604::release() -> void { if(!m32x.timing.ownerDma && m32x.timing.owner == (s32)id()) m32x.timing.locked = false; }
 
 //registers on the SH-2 itself: they wait for the bus as well [TB 32]
 auto M32X::SH7604::timedRegister(u32 address, bool write) -> void {

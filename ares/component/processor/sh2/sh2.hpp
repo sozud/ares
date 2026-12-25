@@ -26,6 +26,7 @@ struct SH2 {
   virtual auto stall(u32 clocks, u32 cost) -> void { step(clocks); }
   virtual auto timedRead(u32 address, u32 words) -> void {}
   virtual auto timedWrite(u32 address, u32 words) -> void {}
+  virtual auto release() -> void {}
   virtual auto timedRegister(u32 address, bool write) -> void {}
   auto instructionTimed() -> void;
 
@@ -42,6 +43,7 @@ struct SH2 {
     bool on = false;
     bool fetching = false;
     bool contend = false;
+    bool holding = false;   //TAS
     u32 quiet = 0;          //above 0: accesses have been paid for already
     u32 pc = 0;
     u32 fetched = ~0;       //longword held from the last fetch outside the cache
