@@ -241,7 +241,7 @@ auto M32X::SH7604::timedRegister(u32 address, bool write) -> void {
   }
   if(write && t.p.ioPosted) { q.posted = timed.now + clocks; q.postedCost = Cost::OnChip; }
   else stall(clocks - 1, Cost::OnChip);
-  dmaRun();
+  //no DMA from here to the access itself: a unit is done with the settings it started with, or not started
 }
 
 //The DMA unit runs beside the CPU: whatever it should have done by now is done here, one bus access at a time.
@@ -294,6 +294,7 @@ auto M32X::SH7604::dmaRun() -> void {
     q.dmaTime += (t.lastRead ? 1 : 0) + t.length(id(), q.dmaTime + 1, to, words, true);
     t.free = q.dmaTime;
     t.lastRead = false;
+    if(!dmac.chcr[c].de || dmac.chcr[c].te || !dmac.dmaor.dme) { q.dmaChannel = -1; t.locked = false; return; }  //switched off meanwhile
     timed.quiet++;
     dmac.transfer(c);
     timed.quiet--;
