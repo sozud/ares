@@ -12,6 +12,7 @@
       s32 fbWrite   = 3;     //a word to the frame buffer with room in the FIFO: 2 + 1 wait
       s32 fbFull    = 5;     //the same with the FIFO full: 2 + 3 waits
       s32 fifo      = 4;     //words in the FIFO
+      s32 fifoDrain = 1;     //1: a read, or any access to the VDP's registers and palette, waits until the FIFO is empty
       s32 vdpReg    = 7;     //2 + 5 waits
       s32 palette   = 7;     //2 + 5 waits
       s32 sysReg    = 3;     //2 + 1 wait

@@ -5,7 +5,7 @@ auto M32X::Timing::option(string name, string value) -> bool {
   if(name == "enabled") { enabled = value.integer(); return true; }
   if(name == "profile") { profile = value.integer(); return true; }
   #define P(x) if(name == #x) { p.x = value.integer(); return true; }
-  P(rom) P(romHold) P(rom68k) P(fbRead) P(fbWrite) P(fbFull) P(fifo) P(vdpReg) P(palette) P(sysReg) P(bootRom)
+  P(rom) P(romHold) P(rom68k) P(fbRead) P(fbWrite) P(fbFull) P(fifo) P(fifoDrain) P(vdpReg) P(palette) P(sysReg) P(bootRom)
   P(sdramFlat) P(arbIdle) P(arbBusy) P(arbBack) P(refresh) P(refreshLength) P(dmaGap) P(ioPosted)
   #undef P
   return false;
@@ -60,8 +60,10 @@ auto M32X::Timing::length(u32 id, u64 start, u32 address, u32 words, bool write)
     row[bank] = line;
     return write ? extra + words : extra + 10;                //Tc for each word; or Tc, Tw, Td1..8
   }
+  u32 drain = 0;
+  if(p.fifoDrain && fifoDebt > (s64)(start - fifoTime)) drain = fifoDebt - (start - fifoTime);  //[HW, Supplement 1 p. 4]
   if(address >= 0x0400'0000) {
-    if(!write) return p.fbRead * words;
+    if(!write) return drain + p.fbRead * words;
     u32 total = 0;
     s64 room = p.fbFull - p.fbWrite;
     fifoDebt = max((s64)0, fifoDebt - (s64)(start - fifoTime));
@@ -76,8 +78,8 @@ auto M32X::Timing::length(u32 id, u64 start, u32 address, u32 words, bool write)
   if(address >= 0x0200'0000) return p.rom * words;
   if(address < 0x4000) return p.bootRom * words;
   if(address < 0x4100) return p.sysReg * words;
-  if(address < 0x4200) return p.vdpReg * words;
-  return p.palette * words;
+  if(address < 0x4200) return drain + p.vdpReg * words;
+  return drain + p.palette * words;
 }
 
 auto M32X::Timing::finish(u32 id, u64 end, u32 address, bool write) -> void {
