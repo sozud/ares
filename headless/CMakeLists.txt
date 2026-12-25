@@ -1,0 +1,7 @@
+add_executable(ares-headless headless.cpp)
+target_include_directories(ares-headless PRIVATE ${CMAKE_SOURCE_DIR})
+target_compile_definitions(ares-headless PRIVATE MIA_LIBRARY)
+target_link_libraries(ares-headless PRIVATE ares::ares ares::mia ares::nall)
+if(ARES_ENABLE_CHD)
+  target_link_libraries(ares-headless PRIVATE chdr-static)
+endif()
