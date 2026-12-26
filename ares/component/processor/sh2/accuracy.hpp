@@ -9,5 +9,5 @@ struct Accuracy {
   //exceptions when the CPU or DMA accesses unaligned memory addresses
   //unemulated: access of Purge, Address, or IO areas by PC-relative addressing
   //unemulated: address errors caused by stacking of address error exception handling
-  static constexpr bool AddressErrors = 0 | Reference & !Recompiler;
+  static constexpr bool AddressErrors = 1;
 };

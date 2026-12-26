@@ -7,7 +7,16 @@
 //* /UDS is where A0=0 and maps to D8-D15
 //* /LDS is where A0=1 and maps to D0-D7
 
+//a word or longword at an odd address: nothing goes to the bus from here to the end of the instruction, whose
+//other effects are undone (M68000::addressError). true: this access doesn't take place
+auto M68000::faulty(n32 address, bool reading, bool data) -> bool {
+  if(likely(!(address & 1) && !fault.active)) return false;
+  if(!fault.active) fault = {true, reading, data, address, r};
+  return true;
+}
+
 template<> auto M68000::read<Byte>(n32 address) -> n32 {
+  if(fault.active) return 0;
   wait(4);
   if(address & 1) {
     return read(0, 1, address & ~1).byte(0);  /* /LDS */
@@ -17,11 +26,13 @@ template<> auto M68000::read<Byte>(n32 address) -> n32 {
 }
 
 template<> auto M68000::read<Word>(n32 address) -> n32 {
+  if(faulty(address, 1, 1)) return 0;
   wait(4);
   return read(1, 1, address & ~1);
 }
 
 template<> auto M68000::read<Long>(n32 address) -> n32 {
+  if(faulty(address, 1, 1)) return 0;
   wait(4);
   n32 data    = read(1, 1, address + 0 & ~1) << 16;
   wait(4);
@@ -31,6 +42,7 @@ template<> auto M68000::read<Long>(n32 address) -> n32 {
 //
 
 template<> auto M68000::write<Byte>(n32 address, n32 data) -> void {
+  if(fault.active) return;
   wait(4);
   if(address & 1) {
     return write(0, 1, address & ~1, data << 8 | (n8)data << 0);  /* /LDS */
@@ -40,11 +52,13 @@ template<> auto M68000::write<Byte>(n32 address, n32 data) -> void {
 }
 
 template<> auto M68000::write<Word>(n32 address, n32 data) -> void {
+  if(faulty(address, 0, 1)) return;
   wait(4);
   return write(1, 1, address & ~1, data);
 }
 
 template<> auto M68000::write<Long>(n32 address, n32 data) -> void {
+  if(faulty(address, 0, 1)) return;
   wait(4);
   write(1, 1, address + 0 & ~1, data >> 16);
   wait(4);
@@ -54,6 +68,7 @@ template<> auto M68000::write<Long>(n32 address, n32 data) -> void {
 //
 
 template<> auto M68000::write<Byte, Reverse>(n32 address, n32 data) -> void {
+  if(fault.active) return;
   wait(4);
   if(address & 1) {
     return write(0, 1, address & ~1, data << 8 | (n8)data << 0);  /* /LDS */
@@ -63,11 +78,13 @@ template<> auto M68000::write<Byte, Reverse>(n32 address, n32 data) -> void {
 }
 
 template<> auto M68000::write<Word, Reverse>(n32 address, n32 data) -> void {
+  if(faulty(address, 0, 1)) return;
   wait(4);
   return write(1, 1, address & ~1, data);
 }
 
 template<> auto M68000::write<Long, Reverse>(n32 address, n32 data) -> void {
+  if(faulty(address, 0, 1)) return;
   wait(4);
   write(1, 1, address + 2 & ~1, data >>  0);
   wait(4);
@@ -77,6 +94,7 @@ template<> auto M68000::write<Long, Reverse>(n32 address, n32 data) -> void {
 //
 
 template<> auto M68000::extension<Byte>() -> n32 {
+  if(faulty(r.pc, 1, 0)) return 0;
   wait(4);
   r.ir  = r.irc;
   r.irc = read(1, 1, r.pc & ~1);
@@ -85,6 +103,7 @@ template<> auto M68000::extension<Byte>() -> n32 {
 }
 
 template<> auto M68000::extension<Word>() -> n32 {
+  if(faulty(r.pc, 1, 0)) return 0;
   wait(4);
   r.ir  = r.irc;
   r.irc = read(1, 1, r.pc & ~1);
@@ -101,6 +120,7 @@ template<> auto M68000::extension<Long>() -> n32 {
 //
 
 auto M68000::prefetch() -> n16 {
+  if(faulty(r.pc, 1, 0)) return 0;
   wait(4);
   r.ir  = r.irc;
   r.irc = read(1, 1, r.pc & ~1);

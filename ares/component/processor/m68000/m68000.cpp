@@ -38,6 +38,10 @@ auto M68000::power() -> void {
 
   r.stop  = false;
   r.reset = false;
+
+  fault = {};
+  started = 0;
+  halted = false;
 }
 
 auto M68000::supervisor() -> bool {
@@ -74,7 +78,6 @@ auto M68000::exception(u32 exception, u32 vector, u32 priority) -> void {
 
   // read vector address (+8 cyc)
   r.pc = read<Long>(vector << 2);
-  // todo: if the vector address read causes an address error, this exception should be escalated
 
   // prefetch (+8 cyc)
   prefetch();
@@ -83,7 +86,34 @@ auto M68000::exception(u32 exception, u32 vector, u32 priority) -> void {
 }
 
 auto M68000::interrupt(u32 vector, u32 priority) -> void {
-  return exception(Exception::Interrupt, vector, priority);
+  if(unlikely(halted)) return;
+  started = r.pc - 4;
+  exception(Exception::Interrupt, vector, priority);
+  if(unlikely(fault.active)) addressError();
+}
+
+//group 0: 14 bytes on the stack (MC68000 User's Manual 6.3.9.2)
+auto M68000::addressError() -> void {
+  auto [active, reading, data, address, before] = fault;
+  r = before;
+  fault.active = false;
+  debug(unusual, "[M68000] address error: ", reading ? "read" : "write", " 0x", hex(address, 8L), " by the instruction @ 0x", hex(started, 6L));
+  n16 sr = readSR();
+  n16 status = r.ird & 0xffe0 | reading << 4 | data << 3 | r.s << 2 | (data ? 1 : 2);
+  if(!r.s) swap(r.a[7], r.sp);
+  r.stop = false;
+  r.s = 1;
+  r.t = 0;
+  idle(6);
+  push<Long>(started + 2);  //the hardware is 2 to 10 bytes ahead, depending on the instruction
+  push<Word>(sr);
+  push<Word>(r.ird);
+  push<Long>(address);
+  push<Word>(status);
+  r.pc = read<Long>(Vector::AddressError << 2);
+  prefetch();
+  prefetch();
+  if(fault.active) fault.active = false, halted = true;
 }
 
 }

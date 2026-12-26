@@ -18,17 +18,16 @@ auto SH2::instruction() -> void {
   if(Accuracy::Interpreter || !recompiler.enabled) {
     step(1);
     exceptionHandler();
-    if constexpr(Accuracy::AddressErrors) {
-      if(unlikely(PC & 1)) return addressErrorCPU();
-      if(unlikely(PC >> 29 == Area::IO)) return addressErrorCPU();
-    }
+    if(fetchError()) return;
     ID = 0;
     u16 opcode = readWord(PC - 4);
     instructionPrologue(opcode);
     execute(opcode);
     instructionEpilogue();
+    if(unlikely(exceptions)) exceptionHandler();  //before any interrupt
   } else {
     exceptionHandler();
+    if(fetchError()) return step(1);
 
     // Recompiled blocks may be very small, negating the impact
     // minimum cycle counts ensure that the recompiler is a net positive
@@ -36,7 +35,8 @@ auto SH2::instruction() -> void {
       auto block = recompiler.block(PC - 4);
       block->execute(*this);
       ID = 0;
-    } while (CCR < cyclesUntilRecompilerExit);
+    } while (CCR < cyclesUntilRecompilerExit && !exceptions && !(PC & 1) && PC - 4 >> 29 != Area::IO);
+    if(unlikely(exceptions)) exceptionHandler();  //before any interrupt
 
     // Reset the count as it may have been set to 0 for an early exit
     cyclesUntilRecompilerExit = recompilerStepCycles;
@@ -47,9 +47,10 @@ auto SH2::instruction() -> void {
 }
 
 auto SH2::instructionEpilogue() -> s32 {
+  //the result ends a recompiled block: at once after an address error, so that nothing more is executed
   switch(PPM) {
-  case Branch::Step: PC = PC + 2; return 0;
-  case Branch::Slot: PC = PC + 2; PPM = Branch::Take; return 0;
+  case Branch::Step: PC = PC + 2; return exceptions != 0;
+  case Branch::Slot: PC = PC + 2; PPM = Branch::Take; return exceptions != 0;
   case Branch::Take: PC = PPC;    PPM = Branch::Step; return 1;
   }
   unreachable;

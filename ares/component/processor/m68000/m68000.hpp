@@ -74,6 +74,7 @@ struct M68000 {
   auto supervisor() -> bool;
   auto exception(u32 exception, u32 vector, u32 priority = 0) -> void;
   auto interrupt(u32 vector, u32 priority = 0) -> void;
+  auto addressError() -> void;
 
   //registers.cpp
   struct DataRegister {
@@ -96,6 +97,7 @@ struct M68000 {
   auto writeSR(n16 sr) -> void;
 
   //memory.cpp
+  auto faulty(n32 address, bool reading, bool data) -> bool;
   template<u32 Size> auto read(n32 addr) -> n32;
   template<u32 Size, bool Order = 0> auto write(n32 addr, n32 data) -> void;
   template<u32 Size> auto extension() -> n32;
@@ -299,6 +301,17 @@ struct M68000 {
     bool stop;
     bool reset;
   } r;
+
+  //an address error on its way: only during an instruction, so it isn't part of a saved state
+  struct Fault {
+    bool active = false;
+    bool reading = false;
+    bool data = false;   //not the program itself
+    n32 address;
+    Registers r;         //as they were
+  } fault;
+  n32 started;           //where the instruction began
+  bool halted = false;   //an address error while taking another one: only a reset helps
 
   std::function<void ()> instructionTable[65536];
 

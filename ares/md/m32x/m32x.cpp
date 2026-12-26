@@ -4,7 +4,11 @@ namespace ares::MegaDrive {
 
 M32X m32x;
 }
-void pwmsample(int value, int level); void pwmover(); void commwrite(int reg, int value);
+//for measuring: headless.cpp has its own, any other program uses these
+__attribute__((weak)) void pwmsample(int value, int level) {}
+__attribute__((weak)) void pwmover() {}
+__attribute__((weak)) void commwrite(int reg, int value) {}
+
 namespace ares::MegaDrive {
 #include "timing.cpp"
 #include "sh7604.cpp"

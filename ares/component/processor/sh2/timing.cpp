@@ -77,6 +77,7 @@ SH2::Timed::Info SH2::Timed::info[65536];
 
 auto SH2::instructionTimed() -> void {
   exceptionHandler();
+  if(fetchError()) return stall(1, Cost::Execute);
   ID = 0;
   u32 pc = PC - 4;
   timed.pc = pc;
@@ -138,4 +139,5 @@ auto SH2::instructionTimed() -> void {
   }
   if(PPM == Branch::Take) timed.fetched = ~0;
   instructionEpilogue();
+  if(unlikely(exceptions)) exceptionHandler();  //before any interrupt
 }

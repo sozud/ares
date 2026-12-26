@@ -28,7 +28,8 @@ auto SH2::DMAC::transfer(bool c) -> void {
     if constexpr(Accuracy::AddressErrors) {
       if(unlikely(dar[c] & 1 || sar[c] & 1)) {
         self->exceptions |= AddressErrorDMA;
-        break;
+        dmaor.ae = 1;  //no channel goes on until the program has cleared it
+        return;
       }
     }
     self->writeWord<Bus::Internal>(dar[c], self->readWord<Bus::Internal>(sar[c]));
@@ -37,7 +38,8 @@ auto SH2::DMAC::transfer(bool c) -> void {
     if constexpr(Accuracy::AddressErrors) {
       if(unlikely(dar[c] & 3 || sar[c] & 3)) {
         self->exceptions |= AddressErrorDMA;
-        break;
+        dmaor.ae = 1;  //no channel goes on until the program has cleared it
+        return;
       }
     }
     self->writeLong<Bus::Internal>(dar[c], self->readLong<Bus::Internal>(sar[c]));
@@ -46,7 +48,8 @@ auto SH2::DMAC::transfer(bool c) -> void {
     if constexpr(Accuracy::AddressErrors) {
       if(unlikely(dar[c] & 3 || sar[c] & 3)) {
         self->exceptions |= AddressErrorDMA;
-        break;
+        dmaor.ae = 1;  //no channel goes on until the program has cleared it
+        return;
       }
     }
     self->writeLong<Bus::Internal>(dar[c] +  0, self->readLong<Bus::Internal>(sar[c] +  0));

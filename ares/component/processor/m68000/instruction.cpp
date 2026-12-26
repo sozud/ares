@@ -1,7 +1,10 @@
 auto M68000::instruction() -> void {
+  if(unlikely(halted)) return wait(4);
   if(!r.stop) {
     r.ird = r.ir;
-    return instructionTable[r.ird]();
+    started = r.pc - 4;
+    instructionTable[r.ird]();
+    if(unlikely(fault.active)) addressError();
   } else {
      wait(1);
   }

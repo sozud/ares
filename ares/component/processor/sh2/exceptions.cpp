@@ -27,6 +27,14 @@ auto SH2::exceptionHandler() -> void {
   }
 }
 
+//the program counter itself is odd, or points to where no program can be
+auto SH2::fetchError() -> bool {
+  if constexpr(Accuracy::AddressErrors) {
+    if(unlikely(PC & 1 || PC - 4 >> 29 == Area::IO)) return addressErrorCPU(), true;
+  }
+  return false;
+}
+
 auto SH2::push(u32 data) -> void {
   SP -= 4;
   writeLong(SP, data);
@@ -41,6 +49,7 @@ auto SH2::interrupt(u8 level, u8 vector) -> void {
 }
 
 auto SH2::addressErrorCPU() -> void {
+  debug(unusual, "[SH2] address error, next instruction @ 0x", hex(PC - 4));
   static constexpr u8 vector = 0x09;
   SP &= ~3;  //not accurate; but prevents infinite recursion
   push(SR);
@@ -49,6 +58,7 @@ auto SH2::addressErrorCPU() -> void {
 }
 
 auto SH2::addressErrorDMA() -> void {
+  debug(unusual, "[SH2] DMA address error, next instruction @ 0x", hex(PC - 4));
   static constexpr u8 vector = 0x0a;
   SP &= ~3;  //not accurate; but prevents infinite recursion
   push(SR);
@@ -62,7 +72,7 @@ auto SH2::illegalInstruction() -> void {
   static constexpr u8 vector = 0x04;
   push(SR);
   push(PC - 4);
-  jump(readLong(VBR + vector * 4) + 4);
+  jump(readLong(VBR + vector * 4) + 2);  //instructionEpilogue adds the other 2
 }
 
 auto SH2::illegalSlotInstruction() -> void {
@@ -70,5 +80,5 @@ auto SH2::illegalSlotInstruction() -> void {
   static constexpr u8 vector = 0x06;
   push(SR);
   push(PPC - 4);
-  jump(readLong(VBR + vector * 4) + 4);
+  jump(readLong(VBR + vector * 4) + 2);  //instructionEpilogue adds the other 2
 }
