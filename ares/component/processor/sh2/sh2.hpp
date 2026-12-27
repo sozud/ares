@@ -29,6 +29,10 @@ struct SH2 {
   virtual auto release() -> void {}
   virtual auto timedRegister(u32 address, bool write) -> void {}
   auto instructionTimed() -> void;
+  //checks for mistakes that a real machine wouldn't forgive (md/m32x/checks.cpp); off unless `checking` is set
+  bool checking = false;
+  virtual auto checkAccess(u32 address, u32 size, bool write, bool dma) -> void {}
+  virtual auto checkCached(u32 address, u32 size, u32 data) -> void {}
 
   enum : u32 { MulNone, MulAccess, MulWord, MulLong, MacWord, MacLong };
   enum : u32 { BranchNone, BranchTrue, BranchFalse, SlotTrue, SlotFalse };

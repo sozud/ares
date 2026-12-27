@@ -11,6 +11,7 @@ __attribute__((weak)) void commwrite(int reg, int value) {}
 
 namespace ares::MegaDrive {
 #include "timing.cpp"
+#include "checks.cpp"
 #include "sh7604.cpp"
 #include "bus-internal.cpp"
 #include "bus-external.cpp"
@@ -74,6 +75,7 @@ auto M32X::power(bool reset) -> void {
   shm.debugger.self = shm;
   shs.debugger.self = shs;
   vdp.self = *this;
+  checks.power();
 }
 
 auto M32X::vblank(bool line) -> void {

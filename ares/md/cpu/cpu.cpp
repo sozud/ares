@@ -96,7 +96,7 @@ auto CPU::power(bool reset) -> void {
   Thread::create(system.frequency() / 7.0, std::bind_front(&CPU::main, this));
 
   tmssEnable = system.tmss;
-  if(!reset) ram.fill();
+  if(!reset) { ram.fill(); for(u32 n : range(ram.size())) ram[n] = m32x.checks.noise(); }
 
   io = {};
   io.version = tmssEnable;

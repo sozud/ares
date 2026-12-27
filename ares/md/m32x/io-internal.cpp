@@ -154,7 +154,8 @@ auto M32X::readInternalIO(n1 upper, n1 lower, n29 address, n16 data) -> n16 {
 
   //palette
   if(address >= 0x4200 && address <= 0x43ff) {
-    if(!vdp.framebufferAccess) return data;
+    if(!vdp.framebufferAccess) { checks.sh2("uses the palette, which is the 68000's", address); return data; }
+    if(vdp.paletteEngaged()) checks.sh2("uses the palette while the picture is drawn", address);
     while(vdp.paletteEngaged()) {
       if(shm.active()) { shm.internalStep(1); if(timing.enabled) shm.stall(1, SH2::Cost::Io); shm.syncAll(true); }
       if(shs.active()) { shs.internalStep(1); if(timing.enabled) shs.stall(1, SH2::Cost::Io); shs.syncAll(true); }
@@ -345,7 +346,8 @@ auto M32X::writeInternalIO(n1 upper, n1 lower, n29 address, n16 data) -> void {
 
   //palette
   if(address >= 0x4200 && address <= 0x43ff) {
-    if(!vdp.framebufferAccess) return;
+    if(!vdp.framebufferAccess) { checks.sh2("uses the palette, which is the 68000's", address); return; }
+    if(vdp.paletteEngaged()) checks.sh2("uses the palette while the picture is drawn", address);
     while(vdp.paletteEngaged()) {
       if(shm.active()) { shm.internalStep(1); if(timing.enabled) shm.stall(1, SH2::Cost::Io); shm.syncAll(true); }
       if(shs.active()) { shs.internalStep(1); if(timing.enabled) shs.stall(1, SH2::Cost::Io); shs.syncAll(true); }

@@ -126,7 +126,7 @@ auto VDP::power(bool reset) -> void {
   screen->power();
 
   if(!reset) {
-    for(auto& data : vram.memory ) data = 0;
+    for(auto& data : vram.memory ) data = m32x.checks.noise();
     for(auto& data : vsram.memory) data = 0;
     for(auto& data : cram.memory ) data = 0;
   }

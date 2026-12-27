@@ -84,7 +84,7 @@ auto M32X::VDP::plot(u32* output, u16 color) -> void {
 }
 
 auto M32X::VDP::fill() -> void {
-  if(framebufferWait > 0) { debug(unusual, "[32X FILL] triggered before last fill finished"); return; }
+  if(framebufferWait > 0) { m32x.checks.sh2("starts a fill before the last one is done", autofillAddress << 1); debug(unusual, "[32X FILL] triggered before last fill finished"); return; }
   framebufferWait = 7+3*(autofillLength+1); // according to official docs
   for(u32 repeat : range(1 + autofillLength)) {
     bbram[autofillAddress] = autofillData;

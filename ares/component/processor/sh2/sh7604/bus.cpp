@@ -1,9 +1,14 @@
 template<u32 Origin> auto SH2::readByte(u32 address) -> u32 {
+  if(unlikely(checking)) checkAccess(address, 1, false, Origin != Bus::Cache);
   switch(address >> 29) {
 
   case Area::Cached: {
     if constexpr(Origin == Bus::Cache) {
-      if(likely(cache.enable)) return cache.read<Byte>(address);
+      if(likely(cache.enable)) {
+        u32 data = cache.read<Byte>(address);
+        if(unlikely(checking)) checkCached(address, 1, data);
+        return data;
+      }
     }
     return busReadByte(address & 0x1fff'ffff);
   }
@@ -35,6 +40,7 @@ template<u32 Origin> auto SH2::readByte(u32 address) -> u32 {
 }
 
 template<u32 Origin> auto SH2::readWord(u32 address) -> u32 {
+  if(unlikely(checking)) checkAccess(address, 2, false, Origin != Bus::Cache);
   if constexpr(Accuracy::AddressErrors) {
     if(unlikely(address & 1)) return exceptions |= AddressErrorCPU, 0;
   }
@@ -43,7 +49,11 @@ template<u32 Origin> auto SH2::readWord(u32 address) -> u32 {
 
   case Area::Cached: {
     if constexpr(Origin == Bus::Cache) {
-      if(likely(cache.enable)) return cache.read<Word>(address);
+      if(likely(cache.enable)) {
+        u32 data = cache.read<Word>(address);
+        if(unlikely(checking)) checkCached(address, 2, data);
+        return data;
+      }
     }
     return busReadWord(address & 0x1fff'fffe);
   }
@@ -73,6 +83,7 @@ template<u32 Origin> auto SH2::readWord(u32 address) -> u32 {
 }
 
 template<u32 Origin> auto SH2::readLong(u32 address) -> u32 {
+  if(unlikely(checking)) checkAccess(address, 4, false, Origin != Bus::Cache);
   if constexpr(Accuracy::AddressErrors) {
     if(unlikely(address & 3)) return exceptions |= AddressErrorCPU, 0;
   }
@@ -81,7 +92,11 @@ template<u32 Origin> auto SH2::readLong(u32 address) -> u32 {
 
   case Area::Cached: {
     if constexpr(Origin == Bus::Cache) {
-      if(likely(cache.enable)) return cache.read<Long>(address);
+      if(likely(cache.enable)) {
+        u32 data = cache.read<Long>(address);
+        if(unlikely(checking)) checkCached(address, 4, data);
+        return data;
+      }
     }
     return busReadLong(address & 0x1fff'fffc);
   }
@@ -126,6 +141,7 @@ template<u32 Origin> auto SH2::readLong(u32 address) -> u32 {
 }
 
 template<u32 Origin> auto SH2::writeByte(u32 address, u32 data) -> void {
+  if(unlikely(checking)) checkAccess(address, 1, true, Origin != Bus::Cache);
   if constexpr(Accuracy::Recompiler) {
     recompiler.invalidate(address, 1);
   }
@@ -172,6 +188,7 @@ template<u32 Origin> auto SH2::writeByte(u32 address, u32 data) -> void {
 }
 
 template<u32 Origin> auto SH2::writeWord(u32 address, u32 data) -> void {
+  if(unlikely(checking)) checkAccess(address, 2, true, Origin != Bus::Cache);
   if constexpr(Accuracy::AddressErrors) {
     if(unlikely(address & 1)) return (void)(exceptions |= AddressErrorCPU);
   }
@@ -219,6 +236,7 @@ template<u32 Origin> auto SH2::writeWord(u32 address, u32 data) -> void {
 }
 
 template<u32 Origin> auto SH2::writeLong(u32 address, u32 data) -> void {
+  if(unlikely(checking)) checkAccess(address, 4, true, Origin != Bus::Cache);
   if constexpr(Accuracy::AddressErrors) {
     if(unlikely(address & 3)) return (void)(exceptions |= AddressErrorCPU);
   }

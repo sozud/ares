@@ -31,6 +31,8 @@ struct Headless : ares::Platform {
   std::vector<u32> picture;
   u32 width = 0, height = 0;
   std::mutex lock;
+  FILE* movie = nullptr;  //the screen of every frame, 24 bits a dot, one after another
+  u32 movieFrames = 0;
   struct Press { string button; u32 from, to; };
   std::vector<Press> presses;
   u32 frame = 0;
@@ -45,6 +47,11 @@ struct Headless : ares::Platform {
     std::lock_guard<std::mutex> guard(lock);
     width = w; height = h; picture.resize(w * h);
     for(u32 y : range(h)) memcpy(&picture[y * w], (const u8*)data + y * pitch, w * 4);
+    if(movie) {  //called once for each frame, in order; every fourth column, as in shot()
+      static std::vector<u8> line; line.resize(w / 4 * 3);
+      if(!movieFrames++) fprintf(stderr, "video: %ux%u\n", w / 4, h);
+      for(u32 y : range(h)) { for(u32 x : range(w / 4)) { u32 c = picture[y * w + x * 4]; line[x * 3] = c >> 16; line[x * 3 + 1] = c >> 8; line[x * 3 + 2] = c; } fwrite(line.data(), 1, line.size(), movie); }
+    }
   }
   auto input(ares::Node::Input::Input node) -> void override {
     if(auto button = node->cast<ares::Node::Input::Button>()) {
@@ -117,11 +124,13 @@ static auto counters(const char* path, u32 frames) -> void {
 static auto usage() -> int {
   fprintf(stderr,
     "ares-headless ROM [--frames N] [--until ADDRESS=VALUE] [--fast] [--timed] [--set NAME=NUMBER] [--profile]\n"
-    "  [--press BUTTON@FROM-TO] [--shot FILE.ppm@FRAME] [--fb FILE.raw] [--mem ADDRESS,BYTES,FILE] [--counters FILE.json]\n"
+    "  [--press BUTTON@FROM-TO] [--shot FILE.ppm@FRAME] [--fb FILE.raw] [--video FILE.raw] [--mem ADDRESS,BYTES,FILE] [--counters FILE.json]\n"
     "  [--from ADDRESS=VALUE | --from-frame N]   counting starts there\n"
     "  [--reset FRAME]   somebody presses Reset\n"
     "--timed: our clock counts (interpreter); --fast: ares's recompiler; neither: ares's interpreter with ares's own clock counts\n"
-    "--fb: every picture shown, 320x224 words of 15 bits, one after another\n");
+    "--fb: every picture shown, 320x224 words of 15 bits, one after another\n"
+    "--checks: lists mistakes that ares forgives (md/m32x/checks.cpp); --noise N: memory is full of noise at power on, another for each N\n"
+    "--video: the whole screen, every frame of the television, 24 bits a dot; its size is printed. SOUNDPCM=PREFIX beside it logs the sound (m32x/port/movie.py puts them together)\n");
   return 2;
 }
 
@@ -152,6 +161,9 @@ static auto run(int argc, char** argv) -> int {
     else if(a == "--shot") { std::string v = argv[++i]; auto e = v.rfind('@'); if(e == std::string::npos) return usage(); shots.push_back({v.substr(0, e), (u32)strtoul(v.c_str() + e + 1, 0, 0)}); }
     else if(a == "--mem") { char* e; Memory m; m.at = strtoul(argv[++i], &e, 0); if(*e != ',') return usage(); m.size = strtoul(e + 1, &e, 0); if(*e != ',') return usage(); m.file = e + 1; memories.push_back(m); }
     else if(a == "--fb") fb = argv[++i];
+    else if(a == "--checks") m32x.checks.enabled = true;
+    else if(a == "--noise") m32x.checks.seed = atoi(argv[++i]);
+    else if(a == "--video") { headless.movie = fopen(argv[++i], "wb"); if(!headless.movie) { fprintf(stderr, "can't write %s\n", argv[i]); return 1; } }
     else if(a == "--counters") json = argv[++i];
     else return usage();
   }
@@ -183,6 +195,7 @@ static auto run(int argc, char** argv) -> int {
       ares::MegaDrive::cpu.power(true); ares::MegaDrive::apu.power(true); ares::MegaDrive::scheduler.power(ares::MegaDrive::cpu);
       m32x.shm.irq.vres.active = m32x.shs.irq.vres.active = 1;
     }
+    m32x.checks.frame = headless.frame;
     headless.root->run();
     if(!counting && (fromAt ? value(fromAt) == fromIs : headless.frame >= fromFrame)) { counting = true; m32x.timing.resetCounters(); m32x.shm.timed.instructions = m32x.shs.timed.instructions = 0; countFrom = headless.frame; }
     if(m32x.vdp.framebufferActive != shown) { shown = m32x.vdp.framebufferActive; pictures++; if(fbFile) frameBuffer(fbFile); }
@@ -190,7 +203,14 @@ static auto run(int argc, char** argv) -> int {
     if(untilAt && value(untilAt) == untilIs) done = true;
   }
   f64 seconds = std::chrono::duration<f64>(std::chrono::steady_clock::now() - began).count();
+  if(m32x.checks.enabled) {
+    static const char* who[] = {"main SH-2", "second SH-2", "68000"};
+    printf("checks: %zu places\n", m32x.checks.reports.size());
+    for(auto& [key, r] : m32x.checks.reports) printf("  %s %s: PC %08x, address %08x, now %x, first in frame %u, %llu times\n", who[r.cpu], (const char*)r.what, r.pc, r.address, r.value, r.frame, (unsigned long long)r.count);
+    for(u32 n : range(2)) printf("  %s: lowest stack pointer %08x\n", who[n], m32x.checks.lowest[n]);
+  }
   if(fbFile) fclose(fbFile);
+  if(headless.movie) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); std::lock_guard<std::mutex> guard(headless.lock); fclose(headless.movie); headless.movie = nullptr; }
   for(auto& m : memories) if(FILE* f = fopen(m.file.c_str(), "wb")) { for(u32 n = 0; n < m.size; n += 2) { u16 v = readMemory(m.at + n); fputc(v >> 8, f); fputc(v, f); } fclose(f); }
   if(json) counters(json, headless.frame - countFrom);
   printf("%u frames, %u pictures, %.1f s (%.2f of real speed)%s\n", headless.frame, pictures, seconds, headless.frame / 59.92 / seconds, untilAt ? (done ? ", reached the end" : ", NOT reached the end") : "");

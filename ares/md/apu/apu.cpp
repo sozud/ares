@@ -70,7 +70,7 @@ auto APU::power(bool reset) -> void {
   Thread::create(system.frequency() / 15.0, std::bind_front(&APU::main, this));
   if(!reset) {
     Z80::power();
-    ram.fill();
+    ram.fill(); for(u32 n : range(ram.size())) ram[n] = m32x.checks.noise();
     state.resLine = 0;
     state.busreqLine = 0;
     state.busreqLatch = 0;

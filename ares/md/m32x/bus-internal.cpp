@@ -10,6 +10,7 @@ auto M32X::readInternal(n1 upper, n1 lower, n32 address, n16 data) -> n16 {
   }
 
   if(address >= 0x0200'0000 && address <= 0x03ff'ffff) {
+    if(dreq.vram) checks.sh2("reads the cartridge while the 68000 has it (RV)", address);
     while(dreq.vram) {
       //SH2 ROM accesses stall while RV is set
       if(shm.active()) { shm.internalStep(1); if(timing.enabled) shm.stall(1, SH2::Cost::Rom68k); shm.syncM68k(true); }
@@ -22,8 +23,8 @@ auto M32X::readInternal(n1 upper, n1 lower, n32 address, n16 data) -> n16 {
   }
 
   if(address >= 0x0400'0000 && address <= 0x05ff'ffff) {
-    if(!vdp.framebufferAccess) return data;
-    if(vdp.framebufferEngaged()) { debug(unusual, "[32X FB] SH2 read while FEN==1"); return data; } // wait instead?
+    if(!vdp.framebufferAccess) { checks.sh2("reads the frame buffer, which is the 68000's", address); return data; }
+    if(vdp.framebufferEngaged()) { checks.sh2("reads the frame buffer during a fill or before a swap", address); debug(unusual, "[32X FB] SH2 read while FEN==1"); return data; } // wait instead?
     if(shm.active()) shm.internalStep(5); if(shs.active()) shs.internalStep(5);
     return vdp.bbram[address >> 1 & 0xffff];
   }
@@ -44,8 +45,8 @@ auto M32X::writeInternal(n1 upper, n1 lower, n32 address, n16 data) -> void {
     address &= 0x0403'ffff;
 
     if(address >= 0x0400'0000 && address <= 0x0401'ffff) {
-      if(!vdp.framebufferAccess) return;
-      if(vdp.framebufferEngaged()) { debug(unusual, "[32X FB] SH2 write while FEN==1"); return; } // wait instead?
+      if(!vdp.framebufferAccess) { checks.sh2("writes the frame buffer, which is the 68000's", address); return; }
+      if(vdp.framebufferEngaged()) { checks.sh2("writes the frame buffer during a fill or before a swap", address); debug(unusual, "[32X FB] SH2 write while FEN==1"); return; } // wait instead?
       if(!data && (!upper || !lower)) return;  //8-bit 0x00 writes do not go through
       if(shm.active()) shm.internalStep(4); if(shs.active()) shs.internalStep(4);
       if(upper) vdp.bbram[address >> 1 & 0xffff].byte(1) = data.byte(1);
@@ -54,8 +55,8 @@ auto M32X::writeInternal(n1 upper, n1 lower, n32 address, n16 data) -> void {
     }
 
     if(address >= 0x0402'0000 && address <= 0x0403'ffff) {
-      if(!vdp.framebufferAccess) return;
-      if(vdp.framebufferEngaged()) { debug(unusual, "[32X FB] SH2 overwrite while FEN==1"); return; } // wait instead?
+      if(!vdp.framebufferAccess) { checks.sh2("writes the frame buffer, which is the 68000's", address); return; }
+      if(vdp.framebufferEngaged()) { checks.sh2("writes the frame buffer during a fill or before a swap", address); debug(unusual, "[32X FB] SH2 overwrite while FEN==1"); return; } // wait instead?
       if(shm.active()) shm.internalStep(4); if(shs.active()) shs.internalStep(4);
       if(upper && data.byte(1)) vdp.bbram[address >> 1 & 0xffff].byte(1) = data.byte(1);
       if(lower && data.byte(0)) vdp.bbram[address >> 1 & 0xffff].byte(0) = data.byte(0);

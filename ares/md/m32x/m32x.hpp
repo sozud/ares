@@ -14,6 +14,22 @@ struct M32X {
     } memory;
   } debugger;
 
+  //checks.cpp: mistakes that this emulator forgives and a real machine may not
+  struct Checks {
+    bool enabled = false;
+    u32 seed = 0;                //above 0: memory holds noise at power on
+    std::vector<u8> written;     //for each byte of SDRAM: has anybody written it?
+    struct Report { string what; u32 cpu, pc, address, value; u64 count; u32 frame; };
+    std::map<std::pair<std::string, u64>, Report> reports;
+    u32 lowest[2] = {~0u, ~0u};  //each SH-2's stack pointer
+    u32 frame = 0;
+    u32 state = 0;
+    auto noise() -> u32;
+    auto power() -> void;
+    auto report(const char* what, u32 cpu, u32 pc, u32 address, u32 value = 0) -> void;
+    auto sh2(const char* what, u32 address) -> void;
+  } checks;
+
   struct SH7604 : SH2, Thread {
     Node::Object node;
     Memory::Readable<n16> bootROM;
@@ -45,6 +61,10 @@ struct M32X {
     auto syncAll(bool force = false) -> void;
     auto syncOtherSh2(bool force = false) -> void;
     auto syncM68k(bool force = false) -> void;
+
+    //checks.cpp
+    auto checkAccess(u32 address, u32 size, bool write, bool dma) -> void override;
+    auto checkCached(u32 address, u32 size, u32 data) -> void override;
 
     //timing.cpp
     auto id() const -> u32;
